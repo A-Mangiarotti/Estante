@@ -111,7 +111,8 @@ main{padding:16px max(4vw,14px) 40px;max-width:1400px;margin:0 auto}
   <div class="filters">
    <div class="seg" id="fType"></div>
    <div class="seg" id="fStatus"></div>
-   <div class="sel"><label for="fGroup">Agrupar</label><select id="fGroup"><option value="cat">Categoría</option><option value="status">Estado</option><option value="type">Tipo</option><option value="year">Año terminado</option><option value="creator">Director/a · Autor/a</option><option value="rating">Calificación</option><option value="none">Sin agrupar</option></select>
+   <button class="chip" type="button" id="selBtn">Sugerir varios</button>
+   <div class="sel"><label for="fGroup">Agrupar</label><select id="fGroup"><option value="cat">Categoría</option><option value="status">Estado</option><option value="type">Tipo</option><option value="year">Año terminado</option><option value="creator">Director/a · Autor/a</option><option value="rating">Calificación</option><option value="rec">Recomendado por</option><option value="none">Sin agrupar</option></select>
    <label for="fSort">Orden</label><select id="fSort"><option value="added">Recientes</option><option value="title">Título</option><option value="year">Año de estreno</option><option value="rating">Calificación</option><option value="finished">Fecha terminado</option><option value="prio">Prioridad</option></select></div>
   </div>
   <div id="shelf"></div>
@@ -194,6 +195,10 @@ code{font-size:13px;background:var(--line);padding:1px 5px;border-radius:5px;ove
     </div>
     <input type="file" id="impFile" accept=".csv,.json,text/csv,application/json" class="hidden" multiple>
     <div class="msg" id="impMsg"></div>
+   </div>
+   <div class="panel"><h3>Sugerencias</h3><p>Tu nombre aparece en los links de sugerencia que mandás, y la otra persona lo ve como “Recomendado por”.</p>
+    <div class="field"><label for="myName">Tu nombre</label><input id="myName" autocomplete="name"></div>
+    <div id="sentLog"></div>
    </div>
    <div class="panel"><h3>Categorías</h3><p>Renombrar una categoría la cambia en todos los ítems; si le ponés el nombre de otra existente, se fusionan.</p><div id="catList"></div></div>
   </div>
@@ -301,8 +306,50 @@ dialog::backdrop{background:rgb(0 0 0/.55)}
    </div>
   </div>
  </div>
- <div class="df"><button type="button" class="btn danger" id="eDel">Eliminar</button><span class="sp"></span><button type="button" class="btn" id="eCancel">Cancelar</button><button type="submit" class="btn pri" id="eSave">Guardar</button></div>
+ <div class="df"><button type="button" class="btn danger" id="eDel">Eliminar</button><button type="button" class="btn" id="eShare">Sugerir</button><span class="sp"></span><button type="button" class="btn" id="eCancel">Cancelar</button><button type="submit" class="btn pri" id="eSave">Guardar</button></div>
  </form>
+</dialog>
+<style>
+#sdlg,#rdlg{width:min(620px,94vw)}
+@media(max-width:700px){#sdlg,#rdlg{width:100vw}}
+.mini{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.mini .cv{width:46px;flex:none;border-radius:5px;box-shadow:none}
+.mini .ph{font-size:9px;padding:4px}.mini .ph small{display:none}
+.mini b{display:block;line-height:1.2}
+.mini small{color:var(--mute);font-size:13px}
+.mini .act{margin-left:auto;flex:none}
+.rcard{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.rcard p{margin:6px 0;font-size:14px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.quote{border-left:3px solid var(--acc);padding:6px 12px;margin:8px 0 4px;font-size:15px;white-space:pre-wrap}
+.linkbox{display:flex;gap:8px;margin-top:10px}
+.linkbox input{flex:1;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:14px}
+.selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + var(--sab));z-index:30;display:flex;gap:8px;align-items:center;background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 8px 8px 16px;box-shadow:0 12px 30px rgb(0 0 0/.35);white-space:nowrap}
+.selbar .btn{height:40px}
+@media(max-width:760px){.selbar{bottom:calc(84px + var(--sab))}}
+.card .chk{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:14px;border:2px solid #fff;background:rgb(0 0 0/.35);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px}
+.card.on .chk{background:var(--acc);border-color:var(--acc)}
+.card.on .cv{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+<dialog id="sdlg"><form id="sform" style="display:contents">
+ <div class="dh"><h2>Sugerir</h2><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+ <div class="db">
+  <div id="sList"></div>
+  <div class="field hidden" id="sListNameF" style="margin-top:12px"><label for="sListName">Nombre de la lista (opcional)</label><input id="sListName" placeholder="Por ejemplo: Policiales para el verano"></div>
+  <div class="two" style="margin-top:12px">
+   <div class="field"><label for="sTo">¿A quién? (para tu registro)</label><input id="sTo" list="toList" autocomplete="off"></div>
+   <div class="field"><label for="sFrom">Tu nombre</label><input id="sFrom" autocomplete="name"></div>
+  </div>
+  <datalist id="toList"></datalist>
+  <div class="field"><label for="sNote">Nota (opcional)</label><textarea id="sNote" placeholder="Por qué se lo recomendás"></textarea></div>
+  <div class="linkbox hidden" id="sLinkBox"><input id="sLink" readonly aria-label="Link de la sugerencia"><button type="button" class="btn" id="sCopy2">Copiar</button></div>
+  <p class="note">El link lleva los datos adentro: quien lo abre ve la sugerencia y puede agregarla a su propio estante. No se guarda en ningún servidor.</p>
+ </div>
+ <div class="df"><span class="sp"></span><button type="button" class="btn" id="sCopy">Copiar link</button><button type="button" class="btn pri" id="sShare">Compartir</button></div>
+</form></dialog>
+<dialog id="rdlg">
+ <div class="dh"><h2 id="rTitle">Te sugieren</h2><button class="x" type="button" data-close aria-label="Cerrar">×</button></div>
+ <div class="db" id="rBody"></div>
+ <div class="df"><span class="sp"></span><button type="button" class="btn" data-close>Cerrar</button><button type="button" class="btn pri" id="rAll">Agregar todo</button></div>
 </dialog>
 <div id="toastBox"></div>
 
@@ -317,7 +364,7 @@ const LSset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}ca
 let items=LS('estante.items')||[];
 let cfg=Object.assign({country:'US,ES',ghToken:'',gistId:'',tmdbKey:'',lastSync:0},LS('estante.cfg')||{});
 let F=Object.assign({type:'all',status:'want',group:'cat',sort:'added',q:''},LS('estante.f')||{});
-let view=(location.hash||'#shelf').slice(1);
+let view=(location.hash||'#shelf').slice(1);let incoming=null;if(view.startsWith('s=')){incoming=view.slice(2);view='shelf'}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeUrl=u=>/^(https:\/\/|data:image\/)/.test(u||'')?u:'';
@@ -332,10 +379,10 @@ function saveCfg(){LSset('estante.cfg',cfg)}
 function toast(msg,undo){const b=$('#toastBox');b.innerHTML='';const t=document.createElement('div');t.className='toast';t.textContent=msg;if(undo){const u=document.createElement('button');u.textContent='Deshacer';u.onclick=()=>{undo();b.innerHTML=''};t.appendChild(u)}b.appendChild(t);clearTimeout(toast.t);toast.t=setTimeout(()=>{b.innerHTML=''},undo?6000:3200)}
 
 /* ---------- vistas ---------- */
-function setView(v){if(!['shelf','pick','stats','settings'].includes(v))v='shelf';view=v;for(const s of document.querySelectorAll('main>section'))s.classList.toggle('hidden',s.id!=='v-'+v);for(const b of document.querySelectorAll('#tabs button,#bnav button'))b.setAttribute('aria-current',b.dataset.v===v);if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);render();window.scrollTo(0,0)}
+function setView(v){if(!['shelf','pick','stats','settings'].includes(v))v='shelf';view=v;for(const s of document.querySelectorAll('main>section'))s.classList.toggle('hidden',s.id!=='v-'+v);for(const b of document.querySelectorAll('#tabs button,#bnav button'))b.setAttribute('aria-current',b.dataset.v===v);if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);render();selBar();window.scrollTo(0,0)}
 function render(){if(view==='shelf')renderShelf();else if(view==='pick')renderPick();else if(view==='stats')renderStats();else renderSettings()}
 for(const b of document.querySelectorAll('#tabs button,#bnav button'))b.onclick=()=>setView(b.dataset.v);
-window.addEventListener('hashchange',()=>setView(location.hash.slice(1)));
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h.startsWith('s=')){receive(h.slice(2));return}setView(h)});
 
 function coverHTML(it){const u=safeUrl(it.cover);const t=TY[it.type]||TY.movie;
  const ph=`<div class="ph" style="background:linear-gradient(160deg,${t.hex},#141417)">${esc(it.title||'Sin título')}<small>${esc([it.creator,it.year].filter(Boolean).join(' · '))}</small></div>`;
@@ -363,17 +410,17 @@ function renderShelf(){
   case'status':add(ST[i.status],i);break;case'type':add(TY[i.type].p,i);break;
   case'year':add(i.done?i.done.slice(0,4):'Sin fecha',i);break;
   case'creator':add(i.creator?i.creator.split(',')[0].trim():'Sin dato',i);break;
-  case'rating':add(i.rating?starStr(i.rating):'Sin calificar',i);break;default:add('',i)}}
+  case'rating':add(i.rating?starStr(i.rating):'Sin calificar',i);break;case'rec':add(i.rec?i.rec.trim():'Sin recomendación',i);break;default:add('',i)}}
  let keys=[...groups.keys()];
- if(F.group==='cat'||F.group==='creator')keys.sort((a,b)=>(a.startsWith('Sin ')-b.startsWith('Sin '))||groups.get(b).length-groups.get(a).length||a.localeCompare(b,'es'));
+ if(F.group==='cat'||F.group==='creator'||F.group==='rec')keys.sort((a,b)=>(a.startsWith('Sin ')-b.startsWith('Sin '))||groups.get(b).length-groups.get(a).length||a.localeCompare(b,'es'));
  if(F.group==='year'||F.group==='rating')keys.sort().reverse();
  if(F.group==='status')keys.sort((a,b)=>Object.values(ST).indexOf(a)-Object.values(ST).indexOf(b));
  const closed=LS('estante.closed')||{};
  el.innerHTML=keys.map(k=>{const g=groups.get(k);const grid=`<div class="grid">${g.map(card).join('')}</div>`;return k===''?grid:`<details class="group" data-k="${esc(k)}" ${closed[F.group+':'+k]?'':'open'}><summary><h2>${esc(k)}</h2><span>${g.length}</span></summary>${grid}</details>`}).join('');
  for(const d of el.querySelectorAll('details'))d.addEventListener('toggle',()=>{const c=LS('estante.closed')||{};const k=F.group+':'+d.dataset.k;if(d.open)delete c[k];else c[k]=1;LSset('estante.closed',c)});
- for(const b of el.querySelectorAll('.card'))b.onclick=()=>openEdit(items.find(i=>i.id===b.dataset.id));
+ for(const b of el.querySelectorAll('.card'))b.onclick=()=>{if(SEL){const id=b.dataset.id;SEL.has(id)?SEL.delete(id):SEL.add(id);renderShelf();return}openEdit(items.find(i=>i.id===b.dataset.id))};selBar();
 }
-function card(i){const t=TY[i.type];return`<button class="card" data-id="${esc(i.id)}"><div class="cv">${coverHTML(i)}${F.status==='all'?`<span class="badge">${esc(stLabel(i.status,i.type))}</span>`:i.prio&&i.status==='want'?'<span class="badge">Prioridad</span>':''}<i class="tline" style="background:${t.c}"></i></div><div class="ct">${esc(i.title)}</div><div class="cm">${i.year?`<span>${esc(i.year)}</span>`:''}${i.rating?`<span class="stars">${starStr(i.rating)}</span>`:''}</div></button>`}
+function card(i){const t=TY[i.type];const on=SEL&&SEL.has(i.id);return`<button class="card${on?' on':''}" data-id="${esc(i.id)}"><div class="cv">${coverHTML(i)}${SEL?`<span class="chk">${on?'✓':''}</span>`:''}${F.status==='all'?`<span class="badge">${esc(stLabel(i.status,i.type))}</span>`:i.prio&&i.status==='want'?'<span class="badge">Prioridad</span>':''}<i class="tline" style="background:${t.c}"></i></div><div class="ct">${esc(i.title)}</div><div class="cm">${i.year?`<span>${esc(i.year)}</span>`:''}${i.rating?`<span class="stars">${starStr(i.rating)}</span>`:''}</div></button>`}
 
 $('#q').addEventListener('input',e=>{F.q=e.target.value;if(view!=='shelf')setView('shelf');else renderShelf()});
 $('#fGroup').onchange=e=>{F.group=e.target.value;LSset('estante.f',F);renderShelf()};
@@ -431,6 +478,7 @@ $('#sYear').onchange=renderStats;
 
 /* ---------- ajustes ---------- */
 function renderSettings(){
+ $('#myName').value=cfg.myName||'';renderSent();
  $('#ghToken').value=cfg.ghToken;$('#gistId').value=cfg.gistId;$('#tmdbKey').value=cfg.tmdbKey;$('#country').value=cfg.country;
  $('#syncMsg').textContent=cfg.lastSync?'Última sincronización: '+new Date(cfg.lastSync).toLocaleString('es-AR'):(cfg.ghToken?'':'Sin sincronizar: los datos están solo en este dispositivo.');
  const cats={};live().forEach(i=>(i.cats||[]).forEach(c=>cats[c]=(cats[c]||0)+1));
@@ -504,7 +552,7 @@ function fillForm(){
  for(const b of $('#eRate').querySelectorAll('button'))b.onclick=()=>{const r=+b.dataset.r;E.rating=E.rating===r?0:r;for(const x of $('#eRate').children)x.classList.toggle('on',+x.dataset.r<=E.rating)};
  renderTags();renderCover();
  const L=live();$('#whereList').innerHTML=[...new Set(L.map(i=>i.where).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');$('#recList').innerHTML=[...new Set(L.map(i=>i.rec).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');
- $('#eMeta').textContent=orig?`Agregado el ${new Date(E.added).toLocaleDateString('es-AR')}`+(E.updated?` · modificado el ${new Date(E.updated).toLocaleDateString('es-AR')}`:''):'';
+ $('#eMeta').textContent=orig?`Agregado el ${new Date(E.added).toLocaleDateString('es-AR')}`+(E.updated?` · modificado el ${new Date(E.updated).toLocaleDateString('es-AR')}`:'')+((E.sent||[]).length?` · Se lo sugeriste a: ${E.sent.map(x=>(x.to||'alguien')+' ('+fmtD(x.at)+')').join(', ')}`:''):'';$('#eShare').classList.toggle('hidden',!orig);
 }
 function readForm(){Object.assign(E,{title:$('#eTitleI').value.trim(),orig:$('#eOrig').value.trim(),creator:$('#eCreator').value.trim(),year:$('#eYear').value.trim(),len:$('#eLen').value.trim(),done:$('#eDone').value,where:$('#eWhere').value.trim(),rec:$('#eRec').value.trim(),syn:$('#eSyn').value.trim(),notes:$('#eNotes').value.trim(),prio:$('#ePrio').checked})}
 function renderCover(){$('#eCover').innerHTML=coverHTML(E)+`<i class="tline" style="background:${TY[E.type].c}"></i>`}
@@ -610,8 +658,62 @@ $('#fillCovers').onclick=async()=>{const todo=live().filter(i=>!safeUrl(i.cover)
   if(found){it.cover=found;it.updated=Date.now();ok++}await new Promise(r=>setTimeout(r,250))}
  save();render();m.textContent=`Listo: ${ok} de ${todo.length} portadas encontradas. Podés cambiarlas desde cada ficha.`};
 
+/* ---------- sugerencias por link ---------- */
+let SEL=null;
+const fmtD=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
+function selBar(){let b=$('#selBar');if(!SEL||view!=='shelf'){if(b)b.remove();$('#selBtn').setAttribute('aria-pressed',false);return}$('#selBtn').setAttribute('aria-pressed',true);if(!b){b=document.createElement('div');b.id='selBar';b.className='selbar';document.body.appendChild(b)}
+ b.innerHTML=`<span>${SEL.size} ${SEL.size===1?'elegido':'elegidos'}</span><button class="btn sm" id="selX">Cancelar</button><button class="btn sm pri" id="selGo" ${SEL.size?'':'disabled'}>Sugerir</button>`;
+ $('#selX').onclick=()=>{SEL=null;renderShelf()};$('#selGo').onclick=()=>{const L=items.filter(i=>SEL.has(i.id)&&!i.deleted);if(L.length)openShare(L)}}
+$('#selBtn').onclick=()=>{SEL=SEL?null:new Set();renderShelf();if(SEL)toast('Tocá las portadas que querés sugerir')};
+const b64u=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const unb64u=t=>{const b=atob(t.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function pack(o){const s=JSON.stringify(o);try{const b=await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();return'z'+b64u(new Uint8Array(b))}catch(e){return'j'+b64u(new TextEncoder().encode(s))}}
+async function unpack(t){const k=t[0],u=unb64u(t.slice(1));if(k==='z')return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());return JSON.parse(new TextDecoder().decode(u))}
+const clip=(v,n)=>String(v??'').slice(0,n);
+const toWire=i=>{const o={k:i.type,t:i.title};if(i.orig)o.o=i.orig;if(i.year)o.y=i.year;if(i.creator)o.c=i.creator;if(i.len)o.l=i.len;if((i.cats||[]).length)o.g=i.cats.slice(0,4);if(/^https:\/\//.test(i.cover||''))o.v=i.cover;if(i.syn)o.s=clip(i.syn,500);return o};
+const fromWire=o=>({type:TY[o.k]?o.k:'movie',title:clip(o.t,200),orig:clip(o.o,200),year:clip(o.y,6),creator:clip(o.c,200),len:clip(o.l,8),cats:Array.isArray(o.g)?o.g.slice(0,6).map(x=>clip(x,40)).filter(Boolean):[],cover:/^https:\/\//.test(o.v||'')?clip(o.v,600):'',syn:clip(o.s,1200)});
+let SH=null;
+function miniRow(i,act){return`<div class="mini"><div class="cv">${coverHTML(i)}</div><div><b>${esc(i.title)}</b><small>${esc([TY[i.type].s,i.year,i.creator].filter(Boolean).join(' · '))}</small></div>${act||''}</div>`}
+function openShare(list){SH={list,url:''};$('#sList').innerHTML=list.map(i=>miniRow(i)).join('');$('#sListNameF').classList.toggle('hidden',list.length<2);$('#sListName').value='';$('#sNote').value='';$('#sTo').value='';$('#sFrom').value=cfg.myName||'';$('#sLinkBox').classList.add('hidden');
+ $('#toList').innerHTML=[...new Set(items.flatMap(i=>(i.sent||[]).map(x=>x.to)).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');
+ $('#sShare').classList.toggle('hidden',!navigator.share);if(dlg.open)dlg.close();$('#sdlg').showModal()}
+async function buildLink(){const from=$('#sFrom').value.trim();if(from&&from!==cfg.myName){cfg.myName=from;saveCfg()}
+ const o={v:1,f:clip(from,60),n:clip($('#sNote').value.trim(),600),i:SH.list.map(toWire)};const ln=$('#sListName').value.trim();if(ln&&SH.list.length>1)o.h=clip(ln,80);
+ const url=location.origin+location.pathname+'#s='+await pack(o);SH.url=url;$('#sLink').value=url;$('#sLinkBox').classList.remove('hidden');return url}
+function logSent(){const to=$('#sTo').value.trim();const at=today();SH.list.forEach(i=>{i.sent=(i.sent||[]).filter(x=>!(x.to===to&&x.at===at));i.sent.push({to,at});i.updated=Date.now()});save()}
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const x=$('#sLink');x.focus();x.select();try{return document.execCommand('copy')}catch(e2){return false}}}
+$('#sCopy').onclick=async()=>{const u=await buildLink();const ok=await copyText(u);logSent();toast(ok?'Link copiado: pegalo en WhatsApp, mail o donde quieras':'Copiá el link del recuadro')};
+$('#sCopy2').onclick=async()=>{const ok=await copyText($('#sLink').value);toast(ok?'Link copiado':'Seleccioná el link y copialo')};
+$('#sShare').onclick=async()=>{const u=await buildLink();const from=$('#sFrom').value.trim();const one=SH.list.length===1?SH.list[0]:null;
+ const text=(one?`${from?from+' te sugiere':'Te sugiero'} “${one.title}”${one.year?' ('+one.year+')':''}`:`${from?from+' te sugiere':'Te sugiero'} ${$('#sListName').value.trim()||SH.list.length+' títulos'}`)+($('#sNote').value.trim()?`: ${$('#sNote').value.trim()}`:'');
+ try{await navigator.share({title:'Sugerencia de Estante',text,url:u});logSent();$('#sdlg').close();toast('Sugerencia enviada');if(SEL){SEL=null;renderShelf()}}catch(e){if(e.name!=='AbortError'){const ok=await copyText(u);logSent();toast(ok?'Link copiado':'Copiá el link del recuadro')}}};
+$('#eShare').onclick=()=>{if(orig)openShare([orig])};
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
+$('#sdlg').addEventListener('close',()=>{if(SEL&&SH&&SH.url){SEL=null;renderShelf()}});
+$('#myName').addEventListener('change',e=>{cfg.myName=e.target.value.trim();saveCfg()});
+function renderSent(){const m={};live().forEach(i=>(i.sent||[]).forEach(x=>{const k=x.to||'Sin destinatario';(m[k]=m[k]||[]).push([x.at,i])}));const ks=Object.keys(m).sort((a,b)=>a.localeCompare(b,'es'));
+ $('#sentLog').innerHTML=ks.length?'<h3 style="font-size:18px;margin:6px 0 4px">Enviadas</h3>'+ks.map(k=>`<div class="catrow" style="align-items:flex-start"><span><b>${esc(k)}</b><br><small>${m[k].sort((a,b)=>b[0].localeCompare(a[0])).map(([d,i])=>esc(i.title)+' ('+fmtD(d)+')').join(' · ')}</small></span></div>`).join(''):'<p class="note">Todavía no sugeriste nada. Abrí una ficha y tocá “Sugerir”, o usá “Sugerir varios” en el estante.</p>'}
+
+let RX=null;
+async function receive(code){history.replaceState(null,'','#shelf');if(view!=='shelf')setView('shelf');
+ let o;try{o=await unpack(code);if(!o||!Array.isArray(o.i)||!o.i.length)throw 0}catch(e){toast('El link de sugerencia está incompleto o dañado');return}
+ const list=o.i.slice(0,60).map(fromWire).filter(x=>x.title);const from=clip(o.f,60).trim();const note=clip(o.n,600).trim();RX={list,from,note,h:clip(o.h,80).trim(),added:new Set()};
+ $('#rTitle').textContent=(from?from+' te sugiere':'Te sugieren')+(list.length===1?'':' '+list.length+' títulos');
+ drawRX();if(dlg.open)dlg.close();$('#rdlg').showModal()}
+const findSame=x=>live().find(i=>i.type===x.type&&norm(i.title)===norm(x.title)&&(!i.year||!x.year||String(i.year)===String(x.year)));
+function drawRX(){const {list,from,note}=RX;const h=[];
+ if(RX.h)h.push(`<h3 style="font-size:22px;margin-bottom:6px">${esc(RX.h)}</h3>`);if(note)h.push(`<div class="quote">${esc(note)}</div>`);
+ h.push(list.map((x,k)=>{const ex=findSame(x);const st=RX.added.has(k)?'<span class="note">Agregado ✓</span>':ex?'<span class="note">Ya está en tu estante</span>':`<button class="btn sm pri" data-add="${k}">Agregar</button>`;
+  return`<div class="rcard"><div class="cv">${coverHTML(x)}<i class="tline" style="background:${TY[x.type].c}"></i></div><div><div class="cm">${esc([TY[x.type].s,x.year,x.creator].filter(Boolean).join(' · '))}</div><b style="font-size:18px;line-height:1.2;display:block">${esc(x.title)}</b>${x.cats.length?`<div class="cm">${x.cats.map(esc).join(' · ')}</div>`:''}${x.syn?`<p>${esc(x.syn)}</p>`:''}<div style="margin-top:8px">${st}</div></div></div>`}).join(''));
+ $('#rBody').innerHTML=h.join('');
+ $('#rBody').querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{addRX(+b.dataset.add);save();render();drawRX()});
+ $('#rAll').classList.toggle('hidden',list.every((x,k)=>RX.added.has(k)||findSame(x)))}
+function addRX(k){const x=RX.list[k];if(RX.added.has(k)||findSame(x))return;items.push(Object.assign({id:uid(),added:Date.now(),updated:Date.now(),status:'want',rating:0,rec:RX.from,notes:RX.note?(RX.from?'Nota de '+RX.from+': ':'Nota: ')+RX.note:''},x));RX.added.add(k)}
+$('#rAll').onclick=()=>{RX.list.forEach((x,k)=>addRX(k));save();render();drawRX();toast('Agregado a tus pendientes')};
+
 /* ---------- inicio ---------- */
 setView(view);
+if(incoming)receive(incoming);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(cfg.ghToken)setTimeout(()=>sync(false),800);
 }
